@@ -95,3 +95,25 @@ def load_model(filename="classifier.joblib"):
     print("Model loaded successfully!")
 
     return model
+
+
+FEATURE_COLUMNS = [
+    "CreditScore",
+    "Gender",
+    "Age",
+    "Tenure",
+    "Balance",
+    "NumOfProducts",
+    "HasCrCard",
+    "IsActiveMember",
+    "EstimatedSalary",
+]
+
+
+def predict_model(model, features: dict):
+    """
+    Prédire si un client va quitter la banque (1) ou non (0).
+    """
+
+    data = pd.DataFrame([features], columns=FEATURE_COLUMNS)
+    return int(model.predict(data)[0])

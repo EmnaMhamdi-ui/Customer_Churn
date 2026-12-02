@@ -7,3 +7,5 @@ black
 pylint
 bandit
 pytest
+fastapi
+uvicorn

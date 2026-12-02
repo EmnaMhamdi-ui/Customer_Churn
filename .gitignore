@@ -1,4 +1,5 @@
 venv/
+env/
 __pycache__/
 .pytest_cache/
 *.pyc
@@ -6,3 +7,6 @@ __pycache__/
 .prefect/
 .idea/
 .vscode/
+uvicorn.log
+nohup.out
+pipeline_prefect_old.py
