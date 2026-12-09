@@ -1,0 +1,24 @@
+artifact_path: /home/emna/Customer_Churn/mlruns/1/models/m-edac81dc5ede45039e9658f13594f0e6/artifacts
+flavors:
+  python_function:
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.sklearn
+    model_path: model.skops
+    predict_fn: predict
+    python_version: 3.12.3
+  sklearn:
+    code: null
+    pickled_model: model.skops
+    serialization_format: skops
+    sklearn_version: 1.9.1
+    skops_trusted_types:
+    - sklearn.tree._tree.Tree
+mlflow_version: 3.18.0
+model_id: m-edac81dc5ede45039e9658f13594f0e6
+model_size_bytes: 18884004
+model_uuid: m-edac81dc5ede45039e9658f13594f0e6
+prompts: null
+run_id: 602677a8749a45979be345268ce4058b
+utc_time_created: '2026-12-02 11:30:56.572780'

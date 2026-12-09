@@ -30,6 +30,13 @@ PY_FILES = [
     "app.py",
 ]
 
+# ----------------------------- DOCKER --------------------------------------
+DOCKER_USER = "mhamdiemna09"
+IMAGE_NAME = "emna_mhamdi_4dasi8_mlops"
+IMAGE_TAG = "latest"
+CONTAINER_NAME = "churn_api"
+REMOTE_IMAGE = f"{DOCKER_USER}/{IMAGE_NAME}:{IMAGE_TAG}"
+
 
 def _run(cmd, check=True):
     """Execute une commande dans le dossier du projet et logue la sortie."""
@@ -135,6 +142,51 @@ def start_api():
     )
 
 
+@task(name="Start MLflow UI")
+def start_mlflow_ui():
+    logger = get_run_logger()
+    logger.info("Lancement de MLflow UI sur http://127.0.0.1:5000")
+    subprocess.run(
+        [
+            PYTHON_BIN,
+            "-m",
+            "mlflow",
+            "ui",
+            "--backend-store-uri",
+            "sqlite:///mlflow.db",
+            "--host",
+            "0.0.0.0",
+            "--port",
+            "5000",
+        ],
+        cwd=BASE_DIR,
+        check=True,
+    )
+
+
+@task(name="Docker build")
+def docker_build():
+    _run(["docker", "build", "-t", IMAGE_NAME, "."])
+
+
+@task(name="Docker tag")
+def docker_tag():
+    _run(["docker", "tag", IMAGE_NAME, REMOTE_IMAGE])
+
+
+@task(name="Docker push")
+def docker_push():
+    _run(["docker", "push", REMOTE_IMAGE])
+
+
+@task(name="Docker run")
+def docker_run():
+    _run(["docker", "rm", "-f", CONTAINER_NAME], check=False)
+    _run(
+        ["docker", "run", "-d", "--name", CONTAINER_NAME, "-p", "8000:8000", IMAGE_NAME]
+    )
+
+
 # ----------------------------- FLOWS ---------------------------------------
 @flow(name="install", log_prints=True)
 def flow_install():
@@ -183,6 +235,11 @@ def flow_api():
     start_api()
 
 
+@flow(name="mlflow", log_prints=True)
+def flow_mlflow():
+    start_mlflow_ui()
+
+
 @flow(name="code", log_prints=True)
 def flow_code():
     run_black()
@@ -196,6 +253,31 @@ def flow_model():
     model = train_model(x_train, y_train)
     save_model(model)
     evaluate_model(model, x_test, y_test)
+
+
+@flow(name="docker-build", log_prints=True)
+def flow_docker_build():
+    docker_build()
+
+
+@flow(name="docker-run", log_prints=True)
+def flow_docker_run():
+    docker_run()
+
+
+@flow(name="docker-push", log_prints=True)
+def flow_docker_push():
+    docker_tag()
+    docker_push()
+
+
+@flow(name="cd", log_prints=True)
+def flow_cd():
+    """Partie CD : build, push sur Docker Hub, puis lancement du conteneur."""
+    docker_build()
+    docker_tag()
+    docker_push()
+    docker_run()
 
 
 @flow(name="all", log_prints=True)
@@ -220,6 +302,11 @@ FLOWS = {
     "all": flow_all,
     "code": flow_code,
     "model": flow_model,
+    "mlflow": flow_mlflow,
+    "docker_build": flow_docker_build,
+    "docker_run": flow_docker_run,
+    "docker_push": flow_docker_push,
+    "cd": flow_cd,
 }
 
 

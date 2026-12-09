@@ -1,11 +1,37 @@
-import pandas as pd
-import numpy as np
-import joblib
+import tempfile
+from pathlib import Path
 
+import joblib
+import mlflow
+import mlflow.sklearn
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+)
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, confusion_matrix
+
+# ------------------------- Configuration MLflow ----------------------------
+BASE_DIR = Path(__file__).resolve().parent
+mlflow.set_tracking_uri(f"sqlite:///{BASE_DIR / 'mlflow.db'}")
+mlflow.set_experiment("Customer_Churn")
+
+FEATURE_COLUMNS = [
+    "CreditScore",
+    "Gender",
+    "Age",
+    "Tenure",
+    "Balance",
+    "NumOfProducts",
+    "HasCrCard",
+    "IsActiveMember",
+    "EstimatedSalary",
+]
 
 
 def prepare_data(data_filename):
@@ -13,25 +39,19 @@ def prepare_data(data_filename):
     Charger et préparer les données pour le Machine Learning.
     """
 
-    # 1. Charger le dataset
     df = pd.read_csv(data_filename)
 
-    # 2. Encoder la colonne Gender
     encoder = LabelEncoder()
     df["Gender"] = encoder.fit_transform(df["Gender"])
 
-    # 3. Supprimer les colonnes inutiles
     columns_to_drop = ["Surname", "Geography"]
     df = df.drop(columns_to_drop, axis=1)
 
-    # 4. Séparer les variables explicatives et la cible
     X = df.drop(["Exited"], axis=1)
     y = df["Exited"]
 
-    # 5. Supprimer les identifiants
     X = X.drop(columns=["RowNumber", "CustomerId"])
 
-    # 6. Diviser les données en train et test
     x_train, x_test, y_train, y_test = train_test_split(
         X, y, test_size=0.2, random_state=1
     )
@@ -39,38 +59,62 @@ def prepare_data(data_filename):
     return x_train, x_test, y_train, y_test
 
 
-def train_model(x_train, y_train):
+def train_model(x_train, y_train, n_estimators=100, random_state=42):
     """
-    Entraîner le modèle Random Forest.
+    Entraîner le modèle Random Forest et le suivre avec MLflow.
     """
 
-    # Créer le modèle
-    model = RandomForestClassifier(n_estimators=100, random_state=42)
+    with mlflow.start_run(run_name="train"):
+        # Hyperparamètres
+        mlflow.log_param("model_type", "RandomForestClassifier")
+        mlflow.log_param("n_estimators", n_estimators)
+        mlflow.log_param("random_state", random_state)
+        mlflow.log_param("n_train_samples", len(x_train))
 
-    # Entraîner le modèle
-    model.fit(x_train, y_train)
+        model = RandomForestClassifier(
+            n_estimators=n_estimators,
+            random_state=random_state,
+        )
+        model.fit(x_train, y_train)
+
+        # Métrique sur le jeu d'entraînement
+        mlflow.log_metric("train_accuracy", model.score(x_train, y_train))
+
+        # Enregistrement du modèle
+        mlflow.sklearn.log_model(
+            model,
+            name="model",
+            skops_trusted_types=["sklearn.tree._tree.Tree"],
+        )
 
     return model
 
 
 def evaluate_model(model, x_test, y_test):
     """
-    Évaluer les performances du modèle.
+    Évaluer les performances du modèle et les suivre avec MLflow.
     """
 
-    # Effectuer les prédictions
     y_pred = model.predict(x_test)
 
-    # Calculer l'accuracy
     accuracy = accuracy_score(y_test, y_pred)
-
     print("Accuracy score:", accuracy * 100, "%")
 
-    # Calculer la matrice de confusion
     matrix = confusion_matrix(y_test, y_pred)
-
     print("Confusion Matrix:")
     print(matrix)
+
+    with mlflow.start_run(run_name="evaluate"):
+        mlflow.log_metric("accuracy", accuracy)
+        mlflow.log_metric("precision", precision_score(y_test, y_pred, zero_division=0))
+        mlflow.log_metric("recall", recall_score(y_test, y_pred, zero_division=0))
+        mlflow.log_metric("f1_score", f1_score(y_test, y_pred, zero_division=0))
+
+        # Artefact : matrice de confusion
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "confusion_matrix.txt"
+            path.write_text(str(matrix))
+            mlflow.log_artifact(str(path))
 
     return accuracy, matrix
 
@@ -95,19 +139,6 @@ def load_model(filename="classifier.joblib"):
     print("Model loaded successfully!")
 
     return model
-
-
-FEATURE_COLUMNS = [
-    "CreditScore",
-    "Gender",
-    "Age",
-    "Tenure",
-    "Balance",
-    "NumOfProducts",
-    "HasCrCard",
-    "IsActiveMember",
-    "EstimatedSalary",
-]
 
 
 def predict_model(model, features: dict):

@@ -3,8 +3,12 @@ from prefect.client.schemas.schedules import CronSchedule
 
 from pipeline_prefect import (
     flow_all,
+    flow_cd,
     flow_clean,
     flow_code,
+    flow_docker_build,
+    flow_docker_push,
+    flow_docker_run,
     flow_evaluate,
     flow_install,
     flow_model,
@@ -30,4 +34,10 @@ if __name__ == "__main__":
         flow_clean.to_deployment(name="ml-pipeline-clean"),
         flow_code.to_deployment(name="ml-pipeline-code"),
         flow_model.to_deployment(name="ml-pipeline-model"),
+        flow_docker_build.to_deployment(
+            name="ml-pipeline-docker-build", tags=["docker"]
+        ),
+        flow_docker_push.to_deployment(name="ml-pipeline-docker-push", tags=["docker"]),
+        flow_docker_run.to_deployment(name="ml-pipeline-docker-run", tags=["docker"]),
+        flow_cd.to_deployment(name="ml-pipeline-cd", tags=["docker", "cd"]),
     )
